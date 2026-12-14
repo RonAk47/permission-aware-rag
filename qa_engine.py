@@ -37,6 +37,17 @@ _MARKER_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 # A "sentence" that is only markers, e.g. the "[2]." left over in "…revenue. [2]."
 _ONLY_MARKERS_RE = re.compile(r"^(?:\[\d+(?:\s*,\s*\d+)*\]\s*)+[.!?]?$")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+# Words ending in "." that do not end a sentence ("Halvard v. Lumora", "Acme Inc. signed").
+# Splitting there would drop the uncited first half and keep a meaningless fragment.
+_ABBREV_END_RE = re.compile(
+    r"(?:\b(?i:v|vs|e\.g|i\.e|inc|ltd|corp|llc|approx|mr|mrs|ms|dr|jr|sr)"
+    r"|(?<![\w.])[A-Z])\.$"  # the bare initial is case-sensitive: "J. Smith", not "plan a."
+)
+# Sent once when a reply has no usable citation markers; the retry is still post-checked.
+_CITATION_REMINDER = (
+    "\n\nYour previous reply was discarded because it had no valid citation markers. "
+    "Answer again, ending every sentence with the [n] id of the source that supports it."
+)
 
 
 class QuestionError(ValueError):
@@ -50,8 +61,9 @@ def split_sentences(text: str) -> list[str]:
     parts = [p.strip() for p in _SENTENCE_SPLIT_RE.split(text.strip()) if p.strip()]
     merged: list[str] = []
     for p in parts:
-        if merged and _ONLY_MARKERS_RE.match(p):
-            merged[-1] = f"{merged[-1]} {p}"  # re-attach a trailing marker to its sentence
+        if merged and (_ONLY_MARKERS_RE.match(p) or _ABBREV_END_RE.search(merged[-1])):
+            # re-attach a trailing marker, or the rest of a sentence cut at an abbreviation
+            merged[-1] = f"{merged[-1]} {p}"
         else:
             merged.append(p)
     return merged
@@ -194,6 +206,20 @@ class QAEngine:
                      "raw_answer": resp.text}
 
         with timer.stage("postcheck"):
+            checked = postcheck(resp.text, len(chunks))
+        if checked is None and resp.text and \
+                REFUSAL.rstrip(".").lower() not in resp.text.lower():
+            # The model answered but cited nothing usable (small models sometimes drop the
+            # markers). Ask once more; the retry goes through the same post-check, so an
+            # uncited answer is still refused.
+            trace.llm["citation_retry"] = {"first_raw_answer": resp.text}
+            try:
+                with timer.stage("generate_retry"):
+                    resp = self.llm.generate(SYSTEM_PROMPT, trace.prompt + _CITATION_REMINDER)
+            except LLMError as exc:
+                trace.error = str(exc)
+                return self._refuse(q, role, trace, "no_valid_citations", [])
+            trace.llm.update({"model": resp.model, "usage": resp.usage, "raw_answer": resp.text})
             checked = postcheck(resp.text, len(chunks))
         if checked is None:
             reason = "model_refused" if REFUSAL.rstrip(".").lower() in resp.text.lower() \

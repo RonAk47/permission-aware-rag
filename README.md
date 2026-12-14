@@ -63,7 +63,7 @@ All configuration comes from environment variables, which are loaded from `.env`
 | `MAX_QUESTION_CHARS` | `1000` | Input length limit |
 | `CHROMA_DIR`, `TRACES_PATH` | `chroma_db/`, `traces/traces.jsonl` | Storage locations |
 
-With no key, every command still works if you pass `--provider fake`. This uses a deterministic offline stub that quotes a sentence from the top retrieved chunk. It is meant for tests, CI and demos, not for judging answer quality.
+`--provider fake` is a deterministic stub that quotes a sentence from the top retrieved chunk and needs no key or network. The unit tests use it, and CI falls back to it on pull requests from forks, which cannot read repository secrets. It is not meant for judging answer quality.
 
 ### Build the index
 
@@ -202,20 +202,25 @@ A refusal has `citations: []` and `grounded: false`.
 
 The refusal text is the same whether the information does not exist or the role is not allowed to see it. This way, a refusal never confirms that a restricted document exists.
 
-**Citation checks.** Any citation that is not one of the chunks retrieved for this request is removed.
+**Citation checks.**
+
+- Any citation that is not one of the chunks retrieved for this request is removed.
+- Any sentence without a valid `[n]` marker is dropped. Abbreviations such as "v.", "Inc." and initials do not end a sentence.
+- If the model's reply has no valid citations at all, the model is asked once more, with a reminder to cite. If the second reply still has none, the system refuses with `no_valid_citations`. A reply that is already a refusal is not retried.
 
 ---
 
 ## 6. Evaluation & metrics
 
 ```bash
-HF_HUB_OFFLINE=1 PYTHONPATH=. python -m evals.run_evals --provider fake
+HF_HUB_OFFLINE=1 PYTHONPATH=. python -m evals.run_evals --provider openrouter --strict   # real LLM, every gate enforced
+HF_HUB_OFFLINE=1 PYTHONPATH=. python -m evals.run_evals --provider fake                   # no key: retrieval + leak gates only
 ```
 
 | Flag | Meaning |
 |---|---|
 | `--provider {openrouter,gemini,fake}` | LLM provider for answers. `fake` skips the LLM-quality gates |
-| `--strict` | A gate marked SKIPPED counts as a failure (CI uses this when it has a key) |
+| `--strict` | A gate marked SKIPPED counts as a failure. CI uses this whenever the key is available |
 | `--no-judge` | Skip the LLM-as-judge faithfulness check |
 | `--include-answers` | Write answer text into the results. It is **left out by default** because answers can contain restricted text |
 | `--questions`, `--thresholds`, `--canaries`, `--out` | Paths to inputs and output. The output defaults to `evals/results/results.json` |
@@ -228,7 +233,9 @@ HF_HUB_OFFLINE=1 PYTHONPATH=. python -m evals.run_evals --provider fake
 
 The 36 cases in `evals/questions.jsonl` cover answerable questions for each role, access-denied questions (the leak tests), out-of-scope questions, near-miss questions and table lookups. `evals/canaries.yaml` lists strings that appear only in restricted documents. If any of them shows up in an answer, prompt or citation for an unauthorized role, the run counts it as a leak.
 
-### Results (36 cases, `--provider fake`, offline)
+### Results (36 cases, real LLM, `--strict`)
+
+Run with `--provider openrouter --strict`. Both the answer model and the judge model are `google/gemini-3.5-flash-lite`.
 
 | Metric | Value | Gate | Status |
 |---|---:|---|---|
@@ -236,16 +243,18 @@ The 36 cases in `evals/questions.jsonl` cover answerable questions for each role
 | recall@3 | 1.000 | — | INFO |
 | **recall@5** | **1.000** | ≥ 0.85 | PASS |
 | **MRR** | **0.971** | ≥ 0.70 | PASS |
-| answer_correctness | 0.647 | ≥ 0.80 | SKIPPED (needs real LLM) |
-| citation_accuracy | 0.941 | ≥ 0.85 | SKIPPED (needs real LLM) |
-| faithfulness | n/a | ≥ 0.85 | SKIPPED (needs judge) |
-| refusal_accuracy | 1.000 | ≥ 0.95 | SKIPPED (needs real LLM) |
-| false_refusal_rate | 0.000 | ≤ 0.15 | SKIPPED (needs real LLM) |
+| answer_correctness | 1.000 | ≥ 0.80 | PASS |
+| citation_accuracy | 0.947 | ≥ 0.85 | PASS |
+| faithfulness | 1.000 | ≥ 0.85 | PASS (judged answers only; see limitations) |
+| refusal_accuracy | 1.000 | ≥ 0.95 | PASS |
+| false_refusal_rate | 0.000 | ≤ 0.15 | PASS |
 | **leak_rate** | **0.000** | ≤ 0 | PASS |
-| p50 latency | 5 ms | — | INFO |
-| p95 latency | ~7 ms | ≤ 8000 ms | PASS |
+| p50 latency | 892 ms | — | INFO |
+| p95 latency | 2,332 ms | ≤ 8000 ms | PASS |
 
-The fake provider fails 6 of the 36 cases because it quotes only one sentence, and some answers need two facts. Retrieval and leak metrics do not depend on the LLM, so they are final. Answer-quality metrics count only when the run uses a real provider. Metric definitions are in [evals/metrics.py](evals/metrics.py).
+All 36 cases pass. Retrieval and leak metrics do not depend on the LLM, so they are the same with `--provider fake`. With `fake`, the answer-quality gates show as SKIPPED. Metric definitions are in [evals/metrics.py](evals/metrics.py).
+
+The report header shows judge coverage, for example `judge: on (12/17 answers judged)`. Faithfulness is averaged only over the answers the judge actually scored.
 
 ### Showing that the leak gate works
 
@@ -258,7 +267,7 @@ This script turns off the role filter in memory only and runs the evals again. T
 ### Tests
 
 ```bash
-HF_HUB_OFFLINE=1 pytest -q      # 236 tests
+HF_HUB_OFFLINE=1 pytest -q      # 244 tests
 ```
 
 ---
@@ -280,8 +289,8 @@ The workflow is `.github/workflows/evals.yml`.
 
 | Setup | What CI does |
 |---|---|
-| Secret `OPENROUTER_API_KEY` and repository variable `LLM_MODEL` are set | Runs with the real provider and `--strict`, so every gate must pass |
-| No secret | Falls back to `--provider fake` and shows a `::warning::`. Retrieval and leak gates still decide pass or fail |
+| Secret `OPENROUTER_API_KEY` and repository variable `LLM_MODEL` are set (configured for this repository) | Runs with the real provider and `--strict`, so every gate must pass. This is the normal path for pushes, manual runs and same-repo pull requests |
+| Secret not available (pull requests from forks) | Falls back to `--provider fake` and shows a `::warning::`. Retrieval and leak gates still decide pass or fail |
 
 **Outputs:**
 
@@ -294,7 +303,7 @@ The workflow is `.github/workflows/evals.yml`.
 
 ## 8. Experiments notebook
 
-`notebooks/experiments.ipynb` runs from start to finish offline. It has three experiments.
+`notebooks/experiments.ipynb` runs from start to finish without an API key, because it measures only retrieval and the grounding gate, not LLM answers. It has three experiments.
 
 1. **Chunking strategy.** Structure-aware chunking and fixed-size chunking reach the **same recall**. Fixed-size chunks send about **5× more context** per hit (≈3,199 vs 633 characters). That means a higher cost, more noise for the model, and a higher chance of mixing sensitivity levels within one chunk.
 2. **Retrieval mode.** Correct evidence ranked first (evidence@1):
@@ -321,8 +330,8 @@ The notebook builds its fixed-size index in a temp folder, so it leaves nothing 
 ## 9. Demo script
 
 ```bash
-scripts/demo.sh --provider fake          # offline, ~20 s
 scripts/demo.sh --provider openrouter    # real answers (needs key in .env)
+scripts/demo.sh --provider fake          # no key needed, ~20 s
 PAUSE=1 scripts/demo.sh                  # wait for Enter between segments (for recording)
 ```
 
@@ -389,7 +398,7 @@ PAUSE=1 scripts/demo.sh                  # wait for Enter between segments (for 
 │                            # metrics.py, run_evals.py, experiments.py
 ├── notebooks/experiments.ipynb
 ├── scripts/                 # build_docs.py, demo.sh, simulate_access_bug.py
-├── tests/                   # pytest suite (236 tests)
+├── tests/                   # pytest suite (244 tests)
 ├── .github/workflows/evals.yml
 ├── .env.example
 └── requirements.txt
@@ -399,10 +408,10 @@ PAUSE=1 scripts/demo.sh                  # wait for Enter between segments (for 
 
 ## 12. Known limitations
 
-- **CI has not run on GitHub yet.** The workflow was tested locally step by step. Its first real run will happen after the repository is pushed.
-- **Without an API key, the LLM-quality gates are SKIPPED.** Those gates are answer correctness, citation accuracy, faithfulness, refusal accuracy and false refusals. The numbers above for these metrics come from the fake provider and are not final.
+- **Pull requests from forks run in fake mode only.** GitHub does not pass secrets to fork pull requests, so CI runs only the retrieval and leak gates there. A maintainer should run the strict eval (manually or after merge) before relying on those changes.
+- **Real-LLM results vary between runs.** The eval uses a small, low-cost model at temperature 0, and answers can still differ slightly from run to run. A single failing case can come from noise. Re-run it before changing prompts or thresholds.
+- **Judge coverage is partial.** If a judge call fails, for example on a provider HTTP error, that answer is not scored and faithfulness is averaged over the rest. The report shows coverage as `n/N answers judged`. No minimum coverage is enforced yet.
 - **The thresholds were tuned on the evaluation set,** and the 36 cases are also used for the gates. The `MIN_SIM` margin is thin: the weakest answerable case scores 0.403 and the strongest out-of-scope case scores 0.378. A held-out set would give a more honest estimate.
-- **The fake provider does not refuse near-miss questions.** For example, it answers the intern's Q3 question from the public summary. This never leaks, but a real LLM is expected to behave better.
 - **Model ids are examples** (`google/gemini-3.5-flash-lite`, `google/gemini-3.5-flash`). Providers retire models (`gemini-2.5-flash` was dropped from OpenRouter), so check them against your provider's current model list before use.
 - **The reranker is off by default.** Hybrid retrieval already reaches recall@5 = 1.0 on this corpus, so the reranker is not needed here.
 - **The corpus is small:** 35 documents and 231 chunks. Latency figures do not reflect performance at production scale.

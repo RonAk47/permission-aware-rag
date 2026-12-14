@@ -64,6 +64,26 @@ def test_split_reattaches_trailing_markers():
         "Revenue grew. [2].", "Costs fell [1]."]
 
 
+@pytest.mark.parametrize("text,expected", [
+    # "v." in a case name must not end the sentence (it used to drop the cited number)
+    ("Reserve is $2.3 million for the Halvard v. Lumora case [1].",
+     ["Reserve is $2.3 million for the Halvard v. Lumora case [1]."]),
+    ("Signed by Acme Inc. on Monday [1]. Paid by J. Smith [2].",
+     ["Signed by Acme Inc. on Monday [1].", "Paid by J. Smith [2]."]),
+    # ordinary sentence ends still split, including a lowercase one-letter word
+    ("The answer is no. Use plan a. Then file it [1].",
+     ["The answer is no.", "Use plan a.", "Then file it [1]."]),
+])
+def test_split_does_not_break_on_abbreviations(text, expected):
+    assert split_sentences(text) == expected
+
+
+def test_postcheck_keeps_case_name_sentence_whole():
+    text, used = postcheck(
+        "Finance holds $2.3 million for the Halvard Logistics v. Lumora Systems case [1].", 2)
+    assert "$2.3 million" in text and used == [1]
+
+
 def test_postcheck_renumbers_in_first_use_order():
     text, used = postcheck("Alpha is true [3]. Beta is true [1][3].", 5)
     assert text == "Alpha is true [1]. Beta is true [2][1]."
@@ -157,6 +177,28 @@ def test_invalid_refs_are_dropped_and_renumbered(make_engine):
     d = make_engine(llm).ask("What is the PTO policy?", "employee").to_dict()
     _check_contract(d)
     assert d["answer"] == "First fact [1]. Third fact [2]."
+
+
+def test_uncited_reply_is_retried_once_and_then_answers(make_engine):
+    llm = FakeLLM(responses=["The match is 4%.", "The match is 4% [1]."])
+    engine = make_engine(llm)
+    ans = engine.ask("What is the PTO policy?", "employee")
+    assert not ans.is_refusal and ans.answer == "The match is 4% [1]."
+    assert len(llm.calls) == 2 and "no valid citation markers" in llm.calls[1][1]
+    trace = engine.tracer.find(ans.trace_id)
+    assert trace["llm"]["citation_retry"]["first_raw_answer"] == "The match is 4%."
+
+
+def test_uncited_retry_still_refuses_and_model_refusal_is_not_retried(make_engine):
+    llm = FakeLLM(responses=["Still no citation."])
+    engine = make_engine(llm)
+    ans = engine.ask("What is the PTO policy?", "employee")
+    assert ans.is_refusal and len(llm.calls) == 2
+    assert engine.tracer.find(ans.trace_id)["refusal_reason"] == "no_valid_citations"
+
+    llm = FakeLLM(responses=[REFUSAL])
+    assert make_engine(llm).ask("What is the PTO policy?", "employee").is_refusal
+    assert len(llm.calls) == 1
 
 
 class _BrokenLLM:

@@ -13,7 +13,7 @@ from evals.metrics import (
     leak_rate, mrr, percentile, recall_at_k, refusal_accuracy,
 )
 from evals.run_evals import (
-    DatasetError, case_status, judge_faithful, load_canaries, load_questions,
+    DatasetError, case_status, judge_faithful, render_report, load_canaries, load_questions,
     load_thresholds, validate_questions,
 )
 from rag.access import AccessRules
@@ -279,3 +279,37 @@ class TestRunnerHelpers:
     def test_results_omit_answer_by_default(self):
         assert "answer" not in ans(answer="secret-ish").to_dict()
         assert ans(answer="x").to_dict(include_answer=True)["answer"] == "x"
+
+
+def test_report_shows_judge_coverage():
+    meta = {"provider": "openrouter", "model": "m", "n_cases": 3, "judged": True,
+            "strict": True, "judge_eligible": 2, "judged_n": 1}
+    assert "judge: on (1/2 answers judged)" in render_report([], [], meta)
+    meta.update(judged=False)
+    assert "judge: off" in render_report([], [], meta)
+
+
+def test_openrouter_error_includes_status_code_only(monkeypatch):
+    """A non-retryable HTTP error names its status (for diagnosis) but not the body."""
+    import httpx
+    import openai
+
+    from rag.llm import OpenRouterClient
+
+    req = httpx.Request("POST", "https://example.invalid/chat/completions")
+    resp = httpx.Response(402, request=req, json={"error": "SECRET-BODY"})
+    err = openai.APIStatusError("payment required SECRET-BODY", response=resp, body=None)
+
+    client = OpenRouterClient.__new__(OpenRouterClient)
+    client._openai, client.model, client.max_retries = openai, "m", 0
+    client.temperature, client.max_tokens = 0.0, 10
+
+    class Boom:
+        def create(self, **_):
+            raise err
+
+    client._client = type("C", (), {"chat": type("Ch", (), {"completions": Boom()})()})()
+    with pytest.raises(LLMError) as info:
+        client.generate("s", "u")
+    assert "HTTP 402" in str(info.value)
+    assert "SECRET" not in str(info.value)

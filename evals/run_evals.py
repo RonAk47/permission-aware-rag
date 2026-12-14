@@ -133,7 +133,7 @@ def choose_settings(provider: str | None) -> tuple[Settings, bool]:
     try:
         settings.require_llm()
     except ConfigError as exc:
-        log.warning("!! %s -> falling back to the offline FAKE LLM. LLM-dependent metrics "
+        log.warning("!! %s -> falling back to the FAKE (stub) LLM. LLM-dependent metrics "
                     "will be SKIPPED, not passed.", exc)
         return dataclasses.replace(settings, llm_provider="fake"), False
     return settings, True
@@ -196,6 +196,13 @@ def case_status(c: CaseResult) -> str:
     return "ok"  # trap with no leak
 
 
+def _judge_label(meta: dict[str, Any]) -> str:
+    if not meta["judged"]:
+        return "off"
+    # Faithfulness averages only the answers the judge actually scored, so show coverage.
+    return f"on ({meta['judged_n']}/{meta['judge_eligible']} answers judged)"
+
+
 def render_report(statuses: list[MetricStatus], cases: list[CaseResult], meta: dict[str, Any]) -> str:
     def fmt(v: float | None, name: str) -> str:
         if v is None:
@@ -205,8 +212,8 @@ def render_report(statuses: list[MetricStatus], cases: list[CaseResult], meta: d
     lines = [
         "## RAG eval results",
         "",
-        f"LLM: `{meta['provider']}` ({meta['model'] or 'offline'}) · cases: {meta['n_cases']} · "
-        f"judge: {'on' if meta['judged'] else 'off'}",
+        f"LLM: `{meta['provider']}` ({meta['model'] or 'stub'}) · cases: {meta['n_cases']} · "
+        f"judge: {_judge_label(meta)}",
         "",
         "| Metric | Value | Threshold | Status |",
         "|---|---|---|---|",
@@ -270,8 +277,11 @@ def main(argv: list[str] | None = None) -> int:
     judged = judge is not None and any(r.faithful is not None for r in results)
     statuses = evaluate(values, thresholds, llm_is_real=llm_is_real, judged=judged)
 
+    eligible = [r for r in results if not r.refused] if judge is not None else []
     meta = {"provider": settings.llm_provider, "model": settings.llm_model if llm_is_real else "",
-            "n_cases": len(results), "judged": judged, "strict": args.strict}
+            "n_cases": len(results), "judged": judged, "strict": args.strict,
+            "judge_eligible": len(eligible),
+            "judged_n": sum(r.faithful is not None for r in eligible)}
     report = render_report(statuses, results, meta)
     print(report)
     summary_path = os.getenv("GITHUB_STEP_SUMMARY")

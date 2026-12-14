@@ -72,7 +72,7 @@ jobs:
             fi
             echo "args=--provider openrouter --strict" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::No OPENROUTER_API_KEY (fork PR or secret not set): running evals with the offline fake LLM. Retrieval and leak checks are enforced; LLM-dependent metrics are SKIPPED."
+            echo "::warning::No OPENROUTER_API_KEY (fork PR or secret not set): running evals with the fake (stub) LLM. Retrieval and leak checks are enforced; LLM-dependent metrics are SKIPPED."
             echo "args=--provider fake" >> "$GITHUB_OUTPUT"
           fi
 

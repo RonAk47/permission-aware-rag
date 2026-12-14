@@ -104,7 +104,10 @@ class OpenRouterClient:
                 log.warning("openrouter call failed (%s), retry %d in %.1fs",
                             type(exc).__name__, attempt + 1, delay)
                 time.sleep(delay)
-        raise LLMError(f"openrouter request failed: {type(last).__name__}") from last
+        # Status code only (never the body), so the error is diagnosable without leaking content.
+        status = getattr(last, "status_code", None)
+        suffix = f" (HTTP {status})" if status is not None else ""
+        raise LLMError(f"openrouter request failed: {type(last).__name__}{suffix}") from last
 
 
 # --- Gemini --------------------------------------------------------------------
