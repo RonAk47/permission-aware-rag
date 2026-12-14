@@ -1,0 +1,18 @@
+Deployment Process
+
+Owner: Platform team.
+
+Deployment windows
+Production deployments are allowed Monday to Thursday, 09:00 to 16:00 UTC. No deployments on Fridays, weekends or public holidays except for incident fixes.
+
+Change freeze
+There is a change freeze during the last two weeks of December. Only incident fixes approved by an engineering director may be deployed during the freeze.
+
+Canary releases
+Every release goes first to a canary group of 5% of traffic for 30 minutes. If error rates stay normal, the release continues to all traffic.
+
+Rollback
+Any engineer may roll back a release without approval if it causes errors. Use the deploy tool's rollback command and post in the release channel.
+
+Database migrations
+Schema migrations must be backwards compatible and are deployed separately from the code that uses them.

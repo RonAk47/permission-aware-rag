@@ -1,0 +1,273 @@
+# Access rules for every document under data/docs, keyed by doc_id (= file stem).
+# Loaded with yaml.safe_load only. A document with NO entry here is default-deny:
+# visible only to the roles in rag.models.DEFAULT_DENY_ROLES (executive).
+# Intentionally unruled: eng_legacy_billing_notes, exec_reorg_plan_draft.
+#
+# Conventions: public = all roles; internal = all except intern;
+# confidential = owning department's roles + executive; restricted = narrow set + executive.
+version: 1
+documents:
+  fin_travel_expense_policy:
+    path: finance/fin_travel_expense_policy.md
+    title: "Travel and Expense Policy"
+    department: finance
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Finance Operations"
+    last_updated: "2026-09-01"
+  fin_expense_reimbursement_faq:
+    path: finance/fin_expense_reimbursement_faq.txt
+    title: "Expense Reimbursement FAQ"
+    department: finance
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Finance Operations"
+    last_updated: "2026-08-15"
+  fin_procurement_policy:
+    path: finance/fin_procurement_policy.md
+    title: "Procurement Policy"
+    department: finance
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Procurement"
+    last_updated: "2026-06-30"
+  fin_vendor_payment_terms:
+    path: finance/fin_vendor_payment_terms.txt
+    title: "Vendor Payment Terms"
+    department: finance
+    sensitivity: confidential
+    allowed_roles: [finance_manager, legal_counsel, executive]
+    owner: "Accounts Payable"
+    last_updated: "2026-07-20"
+  fin_finance_newsletter_q3:
+    path: finance/fin_finance_newsletter_q3.md
+    title: "Finance Newsletter Q3"
+    department: finance
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Finance Communications"
+    last_updated: "2026-10-10"
+  fin_q3_revenue_report:
+    path: finance/fin_q3_revenue_report.pdf
+    title: "Q3 FY2026 Revenue Report"
+    department: finance
+    sensitivity: restricted
+    allowed_roles: [finance_manager, executive]
+    owner: "Financial Planning and Analysis"
+    last_updated: "2026-10-05"
+  fin_annual_budget_fy2027:
+    path: finance/fin_annual_budget_fy2027.docx
+    title: "Annual Budget FY2027"
+    department: finance
+    sensitivity: confidential
+    allowed_roles: [finance_manager, executive]
+    owner: "Financial Planning and Analysis"
+    last_updated: "2026-11-20"
+  fin_corporate_card_policy:
+    path: finance/fin_corporate_card_policy.docx
+    title: "Corporate Card Policy"
+    department: finance
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Finance Operations"
+    last_updated: "2026-05-12"
+  hr_employee_handbook:
+    path: hr/hr_employee_handbook.md
+    title: "Employee Handbook"
+    department: hr
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "People Operations"
+    last_updated: "2026-01-15"
+  hr_pto_leave_policy:
+    path: hr/hr_pto_leave_policy.md
+    title: "PTO and Leave Policy"
+    department: hr
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "People Operations"
+    last_updated: "2026-02-01"
+  hr_intern_onboarding_guide:
+    path: hr/hr_intern_onboarding_guide.md
+    title: "Intern Onboarding Guide"
+    department: hr
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Early Careers Team"
+    last_updated: "2026-05-01"
+  hr_remote_work_policy:
+    path: hr/hr_remote_work_policy.txt
+    title: "Remote Work Policy"
+    department: hr
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "People Operations"
+    last_updated: "2026-03-10"
+  hr_benefits_overview:
+    path: hr/hr_benefits_overview.md
+    title: "Benefits Overview"
+    department: hr
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Total Rewards"
+    last_updated: "2026-01-05"
+  hr_salary_bands_2026:
+    path: hr/hr_salary_bands_2026.pdf
+    title: "Salary Bands 2026"
+    department: hr
+    sensitivity: restricted
+    allowed_roles: [hr_manager, executive]
+    owner: "Total Rewards"
+    last_updated: "2026-01-20"
+  hr_performance_review_process:
+    path: hr/hr_performance_review_process.docx
+    title: "Performance Review Process"
+    department: hr
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "People Operations"
+    last_updated: "2026-03-01"
+  eng_incident_response_runbook:
+    path: engineering/eng_incident_response_runbook.md
+    title: "Incident Response Runbook"
+    department: engineering
+    sensitivity: confidential
+    allowed_roles: [engineer, executive]
+    owner: "Site Reliability Engineering"
+    last_updated: "2026-08-01"
+  eng_code_review_guidelines:
+    path: engineering/eng_code_review_guidelines.md
+    title: "Code Review Guidelines"
+    department: engineering
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Engineering Excellence"
+    last_updated: "2026-04-18"
+  eng_dev_setup_guide:
+    path: engineering/eng_dev_setup_guide.txt
+    title: "Developer Setup Guide"
+    department: engineering
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Developer Experience"
+    last_updated: "2026-09-12"
+  eng_oncall_policy:
+    path: engineering/eng_oncall_policy.md
+    title: "On-call Policy"
+    department: engineering
+    sensitivity: confidential
+    allowed_roles: [engineer, hr_manager, executive]
+    owner: "Site Reliability Engineering"
+    last_updated: "2026-06-05"
+  eng_deployment_process:
+    path: engineering/eng_deployment_process.txt
+    title: "Deployment Process"
+    department: engineering
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Release Engineering"
+    last_updated: "2026-07-01"
+  eng_security_standards:
+    path: engineering/eng_security_standards.docx
+    title: "Security Standards"
+    department: engineering
+    sensitivity: confidential
+    allowed_roles: [engineer, legal_counsel, executive]
+    owner: "Security Engineering"
+    last_updated: "2026-09-30"
+  eng_architecture_overview:
+    path: engineering/eng_architecture_overview.pdf
+    title: "Architecture Overview"
+    department: engineering
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Architecture Group"
+    last_updated: "2026-10-01"
+  legal_nda_policy:
+    path: legal/legal_nda_policy.md
+    title: "Non-Disclosure Agreement Policy"
+    department: legal
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Legal"
+    last_updated: "2026-04-01"
+  legal_data_privacy_policy:
+    path: legal/legal_data_privacy_policy.md
+    title: "Data Privacy Policy"
+    department: legal
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Legal and Privacy"
+    last_updated: "2026-06-15"
+  legal_pending_litigation_summary:
+    path: legal/legal_pending_litigation_summary.pdf
+    title: "Pending Litigation Summary"
+    department: legal
+    sensitivity: restricted
+    allowed_roles: [legal_counsel, executive]
+    owner: "Legal"
+    last_updated: "2026-11-01"
+  legal_contract_approval_matrix:
+    path: legal/legal_contract_approval_matrix.docx
+    title: "Contract Approval Matrix"
+    department: legal
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Legal"
+    last_updated: "2026-05-20"
+  legal_acceptable_use_policy:
+    path: legal/legal_acceptable_use_policy.txt
+    title: "Acceptable Use Policy"
+    department: legal
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Legal and IT"
+    last_updated: "2026-02-14"
+  legal_ip_assignment_guidelines:
+    path: legal/legal_ip_assignment_guidelines.md
+    title: "Intellectual Property Guidelines"
+    department: legal
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Legal"
+    last_updated: "2026-03-25"
+  exec_board_minutes_q3:
+    path: executive/exec_board_minutes_q3.docx
+    title: "Board Meeting Minutes Q3 FY2026"
+    department: executive
+    sensitivity: restricted
+    allowed_roles: [executive]
+    owner: "Office of the CEO"
+    last_updated: "2026-10-20"
+  exec_strategy_2027:
+    path: executive/exec_strategy_2027.md
+    title: "Company Strategy FY2027"
+    department: executive
+    sensitivity: restricted
+    allowed_roles: [executive]
+    owner: "Office of the CEO"
+    last_updated: "2026-11-15"
+  exec_all_hands_summary_q3:
+    path: executive/exec_all_hands_summary_q3.md
+    title: "Q3 All-Hands Summary"
+    department: executive
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Internal Communications"
+    last_updated: "2026-10-25"
+  exec_company_values:
+    path: executive/exec_company_values.txt
+    title: "Company Values"
+    department: executive
+    sensitivity: public
+    allowed_roles: [intern, employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Office of the CEO"
+    last_updated: "2026-01-02"
+  exec_leadership_overview:
+    path: executive/exec_leadership_overview.md
+    title: "Leadership Team Overview"
+    department: executive
+    sensitivity: internal
+    allowed_roles: [employee, engineer, hr_manager, finance_manager, legal_counsel, executive]
+    owner: "Office of the CEO"
+    last_updated: "2026-07-15"

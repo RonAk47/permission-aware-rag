@@ -1,0 +1,90 @@
+# PR gate: build index -> unit tests -> evals. Fails on any test failure,
+# metric below threshold, or permission leak.
+#
+# secrets.OPENROUTER_API_KEY (optional): real LLM in --strict mode. Without it
+#   (e.g. fork PRs) the fake LLM runs and LLM metrics show as SKIPPED with a warning.
+# vars.LLM_MODEL / vars.JUDGE_MODEL: model ids, required when the key is set.
+# The key only lives in env; it is never echoed or written to disk.
+
+name: evals
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: the job only needs to read the repo.
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the older, now-stale run.
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"
+      HF_HOME: ${{ github.workspace }}/.hf_cache   # cached below, so the embedding model downloads once
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"     # same as local; 3.15 has no onnxruntime wheel
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # CPU-only torch: smaller download. Drop this line if the version isn't on the CPU index.
+          pip install "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Cache Hugging Face models
+        uses: actions/cache@v4
+        with:
+          path: .hf_cache
+          key: hf-${{ runner.os }}-all-MiniLM-L6-v2-${{ hashFiles('requirements.txt') }}
+
+      - name: Build the index
+        run: python rag_pipeline.py ingest data/docs
+
+      - name: Unit tests
+        run: python -m pytest -o addopts="" -q
+
+      - name: Choose eval mode
+        id: mode
+        run: |
+          if [ -n "$OPENROUTER_API_KEY" ]; then
+            if [ -z "$LLM_MODEL" ]; then
+              echo "::error::OPENROUTER_API_KEY is set but vars.LLM_MODEL is empty."
+              exit 1
+            fi
+            echo "args=--provider openrouter --strict" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No OPENROUTER_API_KEY (fork PR or secret not set): running evals with the offline fake LLM. Retrieval and leak checks are enforced; LLM-dependent metrics are SKIPPED."
+            echo "args=--provider fake" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run evals
+        # Writes the metrics table to the job summary; exits 1 on FAIL or leak.
+        run: python -m evals.run_evals ${{ steps.mode.outputs.args }}
+
+      - name: Upload eval results
+        if: always()   # upload even when the evals fail, so the failure can be inspected
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: evals/results/results.json   # answers are omitted by default; traces are never uploaded
+          if-no-files-found: warn
+          retention-days: 14

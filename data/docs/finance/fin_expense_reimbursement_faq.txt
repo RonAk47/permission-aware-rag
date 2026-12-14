@@ -1,0 +1,24 @@
+Expense Reimbursement FAQ
+
+This FAQ answers common questions about getting reimbursed for work expenses at Lumora Systems. It is open to everyone, including interns.
+
+How long does reimbursement take?
+Approved claims are paid with the next payroll run, usually within 10 business days of approval.
+
+Do I need a receipt for every expense?
+You need an itemised receipt for any single expense over $25. For smaller expenses a description in Expensely is enough.
+
+I lost a receipt. What do I do?
+Fill in the Missing Receipt Declaration in Expensely. You can use it at most three times per calendar year.
+
+Can interns claim expenses?
+Yes. Interns can claim travel and meal costs for events their manager has approved in advance. Interns cannot hold a corporate card.
+
+Who approves my claim?
+Your direct manager approves claims up to $2,000. Claims above $2,000 also need approval from Finance Operations.
+
+What currency should I use?
+Enter the amount in the currency you paid. Expensely converts it using the exchange rate on the transaction date.
+
+Where can I read the full rules?
+See the Travel and Expense Policy for meal limits, hotel caps and booking rules.

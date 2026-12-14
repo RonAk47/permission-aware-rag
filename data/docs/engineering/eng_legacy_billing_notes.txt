@@ -1,0 +1,15 @@
+Legacy Billing System Notes
+
+Working notes from the billing migration team. No access rule has been assigned to this document yet.
+
+Decommission date
+The legacy billing system, Ledgerline, will be switched off on 2027-03-31. After that date it will be read-only for 12 months, then archived.
+
+Migration scope
+1,240 enterprise accounts must be moved from Ledgerline to the new billing platform. 870 accounts have been migrated so far.
+
+Known issues
+Ledgerline rounds tax per line item, while the new platform rounds tax per invoice. Some invoices differ by up to one cent per line. Finance has agreed to absorb these differences.
+
+Next steps
+Run the parallel billing comparison for two more billing cycles before the cut-over.

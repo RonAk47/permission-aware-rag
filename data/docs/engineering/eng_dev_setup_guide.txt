@@ -1,0 +1,18 @@
+Developer Setup Guide
+
+Owner: Developer Experience team. Open to all engineers and interns.
+
+Step 1: Request access
+Request access to the source code organisation and the internal package mirror through the IT service portal. Access is usually granted within one business day.
+
+Step 2: Install tools
+Install the standard toolchain with the setup script from the developer tools repository. It installs Git, Python 3.14, Node 24, Docker and the Lumora command-line tool.
+
+Step 3: Clone and bootstrap
+Clone the main repository and run make bootstrap. This installs dependencies from the internal package mirror and starts a local database in Docker.
+
+Step 4: Run the tests
+Run make test. All tests should pass on a fresh setup. If they do not, ask in the developer help channel.
+
+Credentials
+Never put credentials in code or in configuration files. Use the local secrets tool, which reads from the company vault.
