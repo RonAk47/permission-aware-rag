@@ -49,6 +49,22 @@ def test_require_llm_needs_key(clean_env, monkeypatch):
         load_settings(clean_env).require_llm()
 
 
+def test_groq_provider_requires_and_hides_its_key(clean_env, monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setenv("LLM_MODEL", "groq-model")
+    secret = "groq-test-secret"
+    monkeypatch.setenv("GROQ_API_KEY", secret)
+
+    settings = load_settings(clean_env)
+    settings.require_llm()
+    assert settings.api_key == secret
+    assert secret not in repr(settings)
+
+    monkeypatch.delenv("GROQ_API_KEY")
+    with pytest.raises(ConfigError, match="GROQ_API_KEY"):
+        load_settings(clean_env).require_llm()
+
+
 def test_fake_provider_needs_nothing(clean_env, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "fake")
     load_settings(clean_env).require_llm()

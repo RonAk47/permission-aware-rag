@@ -1,6 +1,6 @@
 """Part B: question + role -> cited JSON answer, or the fixed refusal.
 
-    python qa_engine.py ask "QUESTION" --role ROLE [--provider fake|openrouter|gemini]
+    python qa_engine.py ask "QUESTION" --role ROLE [--provider fake|openrouter|gemini|groq]
     python qa_engine.py trace TRACE_ID
 
 Flow: validate -> retrieve (role-filtered) -> relevance gate -> prompt -> LLM -> citation check.
@@ -245,7 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
     a = sub.add_parser("ask", help="answer one question as a role")
     a.add_argument("question")
     a.add_argument("--role", required=True, choices=ROLES)
-    a.add_argument("--provider", choices=("openrouter", "gemini", "fake"),
+    a.add_argument("--provider", choices=("openrouter", "gemini", "groq", "fake"),
                    help="override LLM_PROVIDER for this call")
     t = sub.add_parser("trace", help="print the stored trace for a trace_id")
     t.add_argument("trace_id")

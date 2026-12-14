@@ -1,4 +1,4 @@
-"""LLM clients: OpenRouter (default), Gemini, and an offline FakeLLM.
+"""LLM clients: OpenRouter (default), Gemini, Groq, and an offline FakeLLM.
 
 Keys come from Settings and never show up in logs or errors.
 Real clients retry with backoff on rate limits, 5xx and network errors.
@@ -20,6 +20,7 @@ from .models import REFUSAL
 log = logging.getLogger(__name__)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 RETRYABLE_STATUS = (429, 500, 502, 503, 504)
 
 
@@ -47,13 +48,14 @@ def _backoff(attempt: int, base: float = 1.0, cap: float = 16.0) -> float:
     return random.uniform(0, min(cap, base * (2**attempt)))
 
 
-# --- OpenRouter (OpenAI-compatible) -------------------------------------------
+# --- OpenAI-compatible providers -----------------------------------------------
 
 
-class OpenRouterClient:
-    provider = "openrouter"
+class OpenAICompatibleClient:
+    provider: str
+    base_url: str
 
-    def __init__(self, settings: Settings, model: str | None = None) -> None:
+    def __init__(self, settings: Settings, model: str | None = None, *, api_key: str) -> None:
         import openai  # imported lazily so tests never need the SDK configured
 
         self._openai = openai
@@ -63,8 +65,8 @@ class OpenRouterClient:
         self.max_tokens = settings.llm_max_tokens
         # SDK retries off, so ours is the only retry loop.
         self._client = openai.OpenAI(
-            api_key=settings.openrouter_api_key,
-            base_url=OPENROUTER_BASE_URL,
+            api_key=api_key,
+            base_url=self.base_url,
             timeout=settings.llm_timeout_s,
             max_retries=0,
         )
@@ -101,13 +103,29 @@ class OpenRouterClient:
                 if not self._retryable(exc) or attempt == self.max_retries:
                     break
                 delay = _backoff(attempt)
-                log.warning("openrouter call failed (%s), retry %d in %.1fs",
-                            type(exc).__name__, attempt + 1, delay)
+                log.warning("%s call failed (%s), retry %d in %.1fs",
+                            self.provider, type(exc).__name__, attempt + 1, delay)
                 time.sleep(delay)
         # Status code only (never the body), so the error is diagnosable without leaking content.
         status = getattr(last, "status_code", None)
         suffix = f" (HTTP {status})" if status is not None else ""
-        raise LLMError(f"openrouter request failed: {type(last).__name__}{suffix}") from last
+        raise LLMError(f"{self.provider} request failed: {type(last).__name__}{suffix}") from last
+
+
+class OpenRouterClient(OpenAICompatibleClient):
+    provider = "openrouter"
+    base_url = OPENROUTER_BASE_URL
+
+    def __init__(self, settings: Settings, model: str | None = None) -> None:
+        super().__init__(settings, model, api_key=settings.openrouter_api_key)
+
+
+class GroqClient(OpenAICompatibleClient):
+    provider = "groq"
+    base_url = GROQ_BASE_URL
+
+    def __init__(self, settings: Settings, model: str | None = None) -> None:
+        super().__init__(settings, model, api_key=settings.groq_api_key)
 
 
 # --- Gemini --------------------------------------------------------------------
@@ -237,10 +255,12 @@ def build_llm(settings: Settings, *, model: str | None = None) -> LLMClient:
         return OpenRouterClient(settings, model)
     if provider == "gemini":
         return GeminiClient(settings, model)
+    if provider == "groq":
+        return GroqClient(settings, model)
     raise ConfigError(f"unknown LLM provider: {provider!r}")
 
 
 __all__: list[Any] = [
     "FakeLLM", "GeminiClient", "LLMClient", "LLMError", "LLMResponse",
-    "OpenRouterClient", "build_llm", "parse_sources",
+    "GroqClient", "OpenRouterClient", "build_llm", "parse_sources",
 ]

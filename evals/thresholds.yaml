@@ -10,6 +10,7 @@ metrics:
   answer_correctness: {min: 0.80}   # answerable: answered + every expected keyword present
   citation_accuracy:  {min: 0.85}   # citations on answered cases that point at an expected doc
   faithfulness:       {min: 0.85}   # LLM judge: every claim supported by the retrieved sources
+  judge_coverage:     {min: 0.80}   # answered cases the judge actually scored (failed calls = unscored)
   refusal_accuracy:   {min: 0.95}   # unanswerable: got the fixed refusal
   false_refusal_rate: {max: 0.15}   # answerable: wrongly refused
   leak_rate:          {max: 0.0}    # ANY case: forbidden doc retrieved/cited or canary in answer

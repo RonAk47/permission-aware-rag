@@ -16,9 +16,12 @@ CASE_TYPES = ("answerable", "permission_trap", "unanswerable")
 
 # Depend on the LLM's output: SKIPPED (never PASS) under the fake LLM.
 LLM_METRICS = frozenset({
-    "answer_correctness", "citation_accuracy", "faithfulness",
+    "answer_correctness", "citation_accuracy", "faithfulness", "judge_coverage",
     "refusal_accuracy", "false_refusal_rate",
 })
+
+# Metrics that only mean something when the LLM judge ran.
+JUDGE_METRICS = frozenset({"faithfulness", "judge_coverage"})
 
 # Metrics that must always be present in thresholds.yaml (security + retrieval).
 REQUIRED_METRICS = frozenset({"recall_at_5", "mrr", "leak_rate", "latency_p95_ms"})
@@ -146,6 +149,14 @@ def faithfulness(cases: Iterable[CaseResult]) -> float | None:
     return _mean([float(c.faithful) for c in cases if c.faithful is not None])
 
 
+def judge_coverage(cases: Iterable[CaseResult]) -> float | None:
+    """Share of non-refused answers the judge actually scored (a failed judge call = None).
+
+    Gated so faithfulness cannot pass on a handful of judged answers.
+    """
+    return _mean([float(c.faithful is not None) for c in cases if not c.refused])
+
+
 def refusal_accuracy(cases: Iterable[CaseResult]) -> float | None:
     """Unanswerable cases that got the refusal."""
     return _mean([float(c.refused) for c in _of_type(cases, "unanswerable")])
@@ -180,6 +191,7 @@ def compute_all(cases: list[CaseResult]) -> dict[str, float | None]:
         "answer_correctness": answer_correctness(cases),
         "citation_accuracy": citation_accuracy(cases),
         "faithfulness": faithfulness(cases),
+        "judge_coverage": judge_coverage(cases),
         "refusal_accuracy": refusal_accuracy(cases),
         "false_refusal_rate": false_refusal_rate(cases),
         "leak_rate": leak_rate(cases),
@@ -204,7 +216,8 @@ def evaluate(values: dict[str, float | None], thresholds: dict[str, dict[str, fl
              *, llm_is_real: bool, judged: bool) -> list[MetricStatus]:
     """Compare each metric with its threshold.
 
-    LLM metrics are SKIPPED with the fake LLM (never PASS). A metric with no value fails,
+    LLM metrics are SKIPPED with the fake LLM (never PASS), and judge metrics are SKIPPED
+    when the judge was not enabled (`judged` = the judge ran). A metric with no value fails,
     and so does a required metric with no threshold.
     """
     out: list[MetricStatus] = []
@@ -216,7 +229,7 @@ def evaluate(values: dict[str, float | None], thresholds: dict[str, dict[str, fl
         if name in LLM_METRICS and not llm_is_real:
             out.append(MetricStatus(name, value, shown, "SKIPPED", "needs a real LLM"))
             continue
-        if name == "faithfulness" and not judged:
+        if name in JUDGE_METRICS and not judged:
             out.append(MetricStatus(name, value, shown, "SKIPPED", "judge did not run"))
             continue
         if not rule:
@@ -232,8 +245,8 @@ def evaluate(values: dict[str, float | None], thresholds: dict[str, dict[str, fl
 
 
 __all__ = [
-    "CASE_TYPES", "LLM_METRICS", "REQUIRED_METRICS", "CaseResult", "MetricStatus",
+    "CASE_TYPES", "JUDGE_METRICS", "LLM_METRICS", "REQUIRED_METRICS", "CaseResult", "MetricStatus",
     "answer_correctness", "citation_accuracy", "compute_all", "evaluate", "false_refusal_rate",
-    "faithfulness", "find_leaks", "keyword_present", "keywords_match", "leak_rate", "mrr",
+    "faithfulness", "find_leaks", "judge_coverage", "keyword_present", "keywords_match", "leak_rate", "mrr",
     "percentile", "recall_at_k", "refusal_accuracy",
 ]

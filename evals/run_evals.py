@@ -236,7 +236,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--thresholds", type=Path, default=EVALS_DIR / "thresholds.yaml")
     p.add_argument("--canaries", type=Path, default=EVALS_DIR / "canaries.yaml")
     p.add_argument("--out", type=Path, default=EVALS_DIR / "results" / "results.json")
-    p.add_argument("--provider", choices=("openrouter", "gemini", "fake"),
+    p.add_argument("--provider", choices=("openrouter", "gemini", "groq", "fake"),
                    help="override LLM_PROVIDER")
     p.add_argument("--strict", action="store_true", help="treat SKIPPED metrics as failures")
     p.add_argument("--no-judge", action="store_true", help="do not run the faithfulness judge")
@@ -274,7 +274,9 @@ def main(argv: list[str] | None = None) -> int:
 
     results = [run_case(engine, tracer, c, rules, canaries, judge) for c in cases_in]
     values = compute_all(results)
-    judged = judge is not None and any(r.faithful is not None for r in results)
+    # "judged" means the judge was enabled. If every judge call then fails, faithfulness has
+    # no cases (FAIL) and judge_coverage is 0 (FAIL), instead of a quiet SKIPPED.
+    judged = judge is not None
     statuses = evaluate(values, thresholds, llm_is_real=llm_is_real, judged=judged)
 
     eligible = [r for r in results if not r.refused] if judge is not None else []

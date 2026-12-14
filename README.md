@@ -50,11 +50,11 @@ All configuration comes from environment variables, which are loaded from `.env`
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `LLM_PROVIDER` | `openrouter` | `openrouter` or `gemini` |
-| `LLM_MODEL` | `google/gemini-3.5-flash-lite` | Model that generates answers. This is an example id; check it with your provider |
-| `JUDGE_MODEL` | `google/gemini-3.5-flash` | LLM-as-judge model used for faithfulness in evals |
+| `LLM_PROVIDER` | `openrouter` if unset | `openrouter`, `gemini` or `groq`; `.env.example` is configured for Groq |
+| `LLM_MODEL` | Provider-specific | Answer model; `.env.example` uses Groq's `openai/gpt-oss-20b` |
+| `JUDGE_MODEL` | Falls back to `LLM_MODEL` | LLM-as-judge model; `.env.example` uses `openai/gpt-oss-20b` |
 | `LLM_TEMPERATURE` | `0` | Keeps answers deterministic |
-| `OPENROUTER_API_KEY` / `GEMINI_API_KEY` | — | The key for the provider you chose |
+| `OPENROUTER_API_KEY` / `GEMINI_API_KEY` / `GROQ_API_KEY` | — | The key for the provider you chose |
 | `LLM_TIMEOUT_S`, `LLM_MAX_RETRIES` | see `.env.example` | Network resilience |
 | `LLM_MAX_TOKENS` | `1024` | Output cap per answer. Without it OpenRouter reserves the model's full output limit and can return 402 on a low-credit account |
 | `TOP_K`, `RRF_K` | `5`, `60` | Retrieval size and RRF constant |
@@ -219,7 +219,7 @@ HF_HUB_OFFLINE=1 PYTHONPATH=. python -m evals.run_evals --provider fake         
 
 | Flag | Meaning |
 |---|---|
-| `--provider {openrouter,gemini,fake}` | LLM provider for answers. `fake` skips the LLM-quality gates |
+| `--provider {openrouter,gemini,groq,fake}` | LLM provider for answers. `fake` skips the LLM-quality gates |
 | `--strict` | A gate marked SKIPPED counts as a failure. CI uses this whenever the key is available |
 | `--no-judge` | Skip the LLM-as-judge faithfulness check |
 | `--include-answers` | Write answer text into the results. It is **left out by default** because answers can contain restricted text |
@@ -267,7 +267,7 @@ This script turns off the role filter in memory only and runs the evals again. T
 ### Tests
 
 ```bash
-HF_HUB_OFFLINE=1 pytest -q      # 244 tests
+HF_HUB_OFFLINE=1 pytest -q      # 250 tests
 ```
 
 ---
@@ -331,6 +331,7 @@ The notebook builds its fixed-size index in a temp folder, so it leaves nothing 
 
 ```bash
 scripts/demo.sh --provider openrouter    # real answers (needs key in .env)
+scripts/demo.sh --provider groq          # real answers (needs Groq key and model in .env)
 scripts/demo.sh --provider fake          # no key needed, ~20 s
 PAUSE=1 scripts/demo.sh                  # wait for Enter between segments (for recording)
 ```

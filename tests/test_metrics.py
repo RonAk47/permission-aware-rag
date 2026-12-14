@@ -9,7 +9,7 @@ import pytest
 
 from evals.metrics import (
     CaseResult, answer_correctness, citation_accuracy, compute_all, evaluate,
-    false_refusal_rate, faithfulness, find_leaks, keyword_present, keywords_match,
+    false_refusal_rate, faithfulness, find_leaks, judge_coverage, keyword_present, keywords_match,
     leak_rate, mrr, percentile, recall_at_k, refusal_accuracy,
 )
 from evals.run_evals import (
@@ -118,6 +118,12 @@ class TestMetrics:
         assert faithfulness([ans(faithful=True), ans(faithful=False), ans()]) == 0.5
         assert faithfulness([ans()]) is None
 
+    def test_judge_coverage_over_answered_cases(self):
+        # Refused answers are never judged, so they are left out of the denominator.
+        cases = [ans(faithful=True), ans(faithful=False), ans(), ans(), ans(refused=True)]
+        assert judge_coverage(cases) == 0.5
+        assert judge_coverage([ans(refused=True)]) is None
+
     def test_leak_rate_over_all_cases(self):
         cases = [ans(), CaseResult(id="p", type="permission_trap", role="intern", leaks=["cited:S"])]
         assert leak_rate(cases) == 0.5
@@ -138,7 +144,8 @@ class TestMetrics:
 
 
 THRESH = {"recall_at_5": {"min": 0.85}, "leak_rate": {"max": 0.0},
-          "answer_correctness": {"min": 0.8}, "faithfulness": {"min": 0.85}}
+          "answer_correctness": {"min": 0.8}, "faithfulness": {"min": 0.85},
+          "judge_coverage": {"min": 0.8}}
 
 
 def statuses(values, thresholds=THRESH, *, real=True, judged=True):
@@ -159,7 +166,17 @@ class TestEvaluate:
         assert st == {"answer_correctness": "SKIPPED", "leak_rate": "PASS"}
 
     def test_faithfulness_skipped_without_judge(self):
-        assert statuses({"faithfulness": 1.0}, judged=False)["faithfulness"] == "SKIPPED"
+        st = statuses({"faithfulness": 1.0, "judge_coverage": 0.0}, judged=False)
+        assert st == {"faithfulness": "SKIPPED", "judge_coverage": "SKIPPED"}
+
+    def test_judge_coverage_gate(self):
+        assert statuses({"judge_coverage": 0.79})["judge_coverage"] == "FAIL"
+        assert statuses({"judge_coverage": 0.8})["judge_coverage"] == "PASS"
+
+    def test_judge_enabled_but_every_call_failed_fails(self):
+        # No judged answers: faithfulness has no value and coverage is 0. Both must FAIL.
+        st = statuses({"faithfulness": None, "judge_coverage": 0.0})
+        assert st == {"faithfulness": "FAIL", "judge_coverage": "FAIL"}
 
     def test_none_value_fails(self):
         assert statuses({"recall_at_5": None})["recall_at_5"] == "FAIL"

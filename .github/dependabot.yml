@@ -1,0 +1,20 @@
+# Weekly update PRs for the SHA-pinned GitHub Actions and the pip requirements.
+# Each PR runs the evals workflow, so a bump that breaks retrieval or leaks is caught.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      pip-minor-patch:
+        update-types: ["minor", "patch"]

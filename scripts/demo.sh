@@ -3,6 +3,7 @@
 #
 #   scripts/demo.sh                        # fake LLM, no key needed
 #   scripts/demo.sh --provider openrouter  # real LLM (key from env/.env)
+#   scripts/demo.sh --provider groq        # real LLM (key from env/.env)
 #   PAUSE=1 scripts/demo.sh                # pause between segments
 #
 # Needs .venv and a cached embedding model. Never prints keys; only shows the
@@ -18,7 +19,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-case "$PROVIDER" in fake|openrouter|gemini) ;; *) echo "provider must be fake|openrouter|gemini" >&2; exit 2 ;; esac
+case "$PROVIDER" in fake|openrouter|gemini|groq) ;; *) echo "provider must be fake|openrouter|gemini|groq" >&2; exit 2 ;; esac
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"

@@ -5,6 +5,9 @@
 #   (e.g. fork PRs) the fake LLM runs and LLM metrics show as SKIPPED with a warning.
 # vars.LLM_MODEL / vars.JUDGE_MODEL: model ids, required when the key is set.
 # The key only lives in env; it is never echoed or written to disk.
+#
+# Actions are pinned to full commit SHAs (tag in the comment); Dependabot
+# (.github/dependabot.yml) opens PRs to bump them.
 
 name: evals
 
@@ -29,15 +32,17 @@ jobs:
     timeout-minutes: 30
     env:
       PYTHONUNBUFFERED: "1"
-      HF_HOME: ${{ github.workspace }}/.hf_cache   # cached below, so the embedding model downloads once
+      HF_HOME: ${{ github.workspace }}/.hf_cache   # restored/saved below, so the embedding model downloads once
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       LLM_MODEL: ${{ vars.LLM_MODEL }}
       JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false   # no git token left on disk for later steps
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
         with:
           python-version: "3.14"     # same as local; 3.15 has no onnxruntime wheel
           cache: pip
@@ -50,8 +55,10 @@ jobs:
           pip install "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
 
-      - name: Cache Hugging Face models
-        uses: actions/cache@v4
+      # Restore and save are split so the model cache is saved even when tests or evals fail.
+      - name: Restore Hugging Face models
+        id: hf-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: .hf_cache
           key: hf-${{ runner.os }}-all-MiniLM-L6-v2-${{ hashFiles('requirements.txt') }}
@@ -80,9 +87,16 @@ jobs:
         # Writes the metrics table to the job summary; exits 1 on FAIL or leak.
         run: python -m evals.run_evals ${{ steps.mode.outputs.args }}
 
+      - name: Save Hugging Face models
+        if: always() && steps.hf-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: .hf_cache
+          key: hf-${{ runner.os }}-all-MiniLM-L6-v2-${{ hashFiles('requirements.txt') }}
+
       - name: Upload eval results
         if: always()   # upload even when the evals fail, so the failure can be inspected
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with:
           name: eval-results
           path: evals/results/results.json   # answers are omitted by default; traces are never uploaded

@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-LLM_PROVIDERS = ("openrouter", "gemini", "fake")
+LLM_PROVIDERS = ("openrouter", "gemini", "groq", "fake")
 
 
 class ConfigError(ValueError):
@@ -65,6 +65,7 @@ class Settings:
     llm_max_tokens: int = 1024
     openrouter_api_key: str = field(default="", repr=False)
     gemini_api_key: str = field(default="", repr=False)
+    groq_api_key: str = field(default="", repr=False)
 
     # --- Retrieval ---
     top_k: int = 5
@@ -97,9 +98,11 @@ class Settings:
     @property
     def api_key(self) -> str:
         """Key for the selected provider ('' for the fake LLM)."""
-        return {"openrouter": self.openrouter_api_key, "gemini": self.gemini_api_key}.get(
-            self.llm_provider, ""
-        )
+        return {
+            "openrouter": self.openrouter_api_key,
+            "gemini": self.gemini_api_key,
+            "groq": self.groq_api_key,
+        }.get(self.llm_provider, "")
 
     def require_llm(self) -> None:
         """Call before using a real LLM. Fails fast with a message that never shows a key."""
@@ -108,7 +111,11 @@ class Settings:
         if not self.llm_model:
             raise ConfigError("LLM_MODEL is not set")
         if not self.api_key:
-            key_name = "OPENROUTER_API_KEY" if self.llm_provider == "openrouter" else "GEMINI_API_KEY"
+            key_name = {
+                "openrouter": "OPENROUTER_API_KEY",
+                "gemini": "GEMINI_API_KEY",
+                "groq": "GROQ_API_KEY",
+            }[self.llm_provider]
             raise ConfigError(f"{key_name} is not set (put it in .env or the environment)")
 
 
@@ -126,6 +133,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         llm_max_tokens=_get_int("LLM_MAX_TOKENS", 1024, 64, 8192),
         openrouter_api_key=os.getenv("OPENROUTER_API_KEY", "").strip(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+        groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
         top_k=_get_int("TOP_K", 5, 1, 50),
         rrf_k=_get_int("RRF_K", 60, 1, 1000),
         min_sim=_get_float("MIN_SIM", 0.40, -1.0, 1.0),
