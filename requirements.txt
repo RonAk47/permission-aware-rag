@@ -5,23 +5,23 @@
 # --- Retrieval / storage ---
 chromadb==1.5.9                 # vector store; role filter in `where`
 sentence-transformers==6.3.0    # all-MiniLM-L6-v2 embeddings + optional cross-encoder reranker
-torch==2.15.0                   # backend for sentence-transformers
+torch==2.16.0                   # backend for sentence-transformers
 rank-bm25==0.2.2                # keyword search (BM25)
 numpy==2.5.5
 
 # --- Parsing / sample-doc generation ---
-pypdf==7.3.1
+pypdf==7.4.1
 python-docx==1.2.0
 reportlab==5.1.3                # used only by scripts/build_docs.py to produce sample PDFs
 
 # --- LLM clients (keys come from env / .env / GitHub Secrets only) ---
-openai==3.68.0                  # OpenRouter (OpenAI-compatible endpoint)
-google-genai==3.9.0             # Gemini
+openai==3.72.0                  # OpenRouter (OpenAI-compatible endpoint)
+google-genai==3.11.1             # Gemini
 python-dotenv==1.2.4
 
 # --- Data models / config ---
 pydantic==2.14.4
-pyyaml==6.0.4                   # access_rules.yaml, thresholds.yaml (always yaml.safe_load)
+pyyaml==6.0.5                   # access_rules.yaml, thresholds.yaml (always yaml.safe_load)
 
 # --- Dev / evals / notebook ---
 pytest==9.2.0
